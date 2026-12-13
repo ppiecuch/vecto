@@ -69,7 +69,9 @@ struct QueueLease {
 // gigabytes within a frame, between the driver's once-a-second usage readings.
 class AllocationLevel final {
  public:
-  static AllocationLevel& shared() { static AllocationLevel level; return level; }
+  // Never destroyed, like TransferMemoryPool::shared(): Ganesh contexts owned by other
+  // statics (the lens flare preview device) free memory through here during exit.
+  static AllocationLevel& shared() { static auto* level = new AllocationLevel; return *level; }
   void add(std::int64_t bytes) {
     const std::scoped_lock lock(mutex_);
     roll(); live_ += bytes; current_peak_ = std::max(current_peak_, live_);

@@ -142,7 +142,9 @@ core::RefineEdgeMatteResult solve(OffscreenGpu& gpu, const core::RefineEdgeMatte
 }  // namespace
 
 core::RefineEdgeMatteSolver refine_edge_matte_solver() {
-  static const auto gpu = std::make_shared<OffscreenGpu>();
+  // Never destroyed, like the lens flare preview device: its Ganesh context must not be
+  // torn down during static destruction.
+  static const auto& gpu = *new std::shared_ptr<OffscreenGpu>(std::make_shared<OffscreenGpu>());
   return [](const core::RefineEdgeMatteRequest& request, std::stop_token stop) { return solve(*gpu, request, stop); };
 }
 

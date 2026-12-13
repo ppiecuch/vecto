@@ -81,7 +81,16 @@ VectoWindow::VectoWindow(Startup startup)
           sync_automation);
 }
 
-VectoWindow::~VectoWindow() = default;
+VectoWindow::~VectoWindow() {
+  // QWidget's destructor deletes the child widgets only after this class's members are
+  // gone, but the canvas and panels hold references to editor_ (the canvas stops its
+  // evaluation thread through it). Tear them down here, while editor_ still exists.
+  // The application-wide filter would otherwise see the dying children's events and
+  // reach widgets that are already deleted.
+  qApp->removeEventFilter(this);
+  automation_.reset();  // It drives the window and canvas; stop it before they go.
+  while (!children().isEmpty()) delete children().constLast();
+}
 
 void VectoWindow::resizeEvent(QResizeEvent* event) {
   QWidget::resizeEvent(event);

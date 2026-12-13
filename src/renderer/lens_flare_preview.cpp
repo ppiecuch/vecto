@@ -34,15 +34,13 @@ namespace {
 struct PreviewDevice final {
   OffscreenGpu gpu;
   bool failed{};
-  ~PreviewDevice() {
-    const std::lock_guard lock(gpu.mutex);
-    if (gpu.context) gpu.context->flushAndSubmit(GrSyncCpu::kYes);
-  }
 };
 
 PreviewDevice& preview_device() {
-  static PreviewDevice device;
-  return device;
+  // Never destroyed: tearing its Ganesh context down during static destruction reaches
+  // the process device, allocation and registry singletons after they are gone.
+  static auto* device = new PreviewDevice;
+  return *device;
 }
 
 // The flare over a plate the caller draws, read back as RGBA8 sRGB (opaque).
