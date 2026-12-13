@@ -1,11 +1,13 @@
-# Native Linux SDK discovery. Windows configuration and provenance stay separate.
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+# Native Linux and macOS SDK discovery. Windows configuration and provenance stay separate.
+if(NOT VECTO_NATIVE_SDK)
   return()
 endif()
 if(DEFINED ENV{VECTO_SDK_CACHE})
   set(_linux_sdk "$ENV{VECTO_SDK_CACHE}")
 else()
-  get_filename_component(_linux_sdk "${CMAKE_SOURCE_DIR}/../.vecto-sdk-cache-linux-x64" ABSOLUTE)
+  get_filename_component(_linux_sdk "${CMAKE_SOURCE_DIR}/../.vecto-sdk-cache-${VECTO_NATIVE_PLATFORM}" ABSOLUTE)
+  # Recipe checks run from cmake/*.cmake read the cache from the environment.
+  set(ENV{VECTO_SDK_CACHE} "${_linux_sdk}")
 endif()
 set(_linux_qt "${_linux_sdk}/installed/qt/6.8.4/linux-x64-shared-release")
 set(VECTO_SOLID_SDK_DEFAULT "${_linux_sdk}/installed/solid-lab") # tools/setup_solid.py
@@ -16,7 +18,11 @@ set(_linux_skia_root "${_linux_sdk}/sources/skia/${_linux_skia_commit}")
 # the stock build when its receipt was built from the patch set this checkout locks.
 file(READ "${CMAKE_SOURCE_DIR}/dependencies.lock.json" _linux_skia_lock)
 string(JSON _linux_skia_lane GET "${_linux_skia_lock}" skia patched_lane)
-string(JSON _linux_skia_lane_variant GET "${_linux_skia_lane}" linux_build_variant)
+if(APPLE)
+  string(JSON _linux_skia_lane_variant GET "${_linux_skia_lane}" macos_build_variant)
+else()
+  string(JSON _linux_skia_lane_variant GET "${_linux_skia_lane}" linux_build_variant)
+endif()
 string(JSON _linux_skia_lane_source GET "${_linux_skia_lane}" source_directory)
 string(JSON _linux_skia_patch_count LENGTH "${_linux_skia_lane}" patches)
 set(_linux_skia_patch_digests "")
@@ -57,7 +63,14 @@ if(EXISTS "${_linux_skia_build}/vecto-skia-sdk.json")
     set(VECTO_SKIA_ARGS_FILE "${_linux_skia_build}/args.gn")
   endif()
 endif()
-set(VECTO_AUDITED_SKIA_SYSTEM_LIBRARIES dl pthread vulkan)
+if(APPLE)
+  # Skia's CoreText font manager and the frameworks its ports use; Vulkan comes from
+  # the bundled loader (Vulkan::Vulkan), zlib from the system for the PDF backend.
+  set(VECTO_AUDITED_SKIA_SYSTEM_LIBRARIES "-framework CoreFoundation" "-framework CoreGraphics"
+    "-framework CoreText" "-framework CoreServices" "-framework ImageIO" z)
+else()
+  set(VECTO_AUDITED_SKIA_SYSTEM_LIBRARIES dl pthread vulkan)
+endif()
 if(NOT VECTO_SKIA_SYSTEM_LIBRARIES)
   set(VECTO_SKIA_SYSTEM_LIBRARIES "${VECTO_AUDITED_SKIA_SYSTEM_LIBRARIES}")
 endif()

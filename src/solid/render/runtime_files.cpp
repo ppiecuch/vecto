@@ -1,4 +1,5 @@
 #include "runtime_files.hpp"
+#include "vecto/platform/executable_path.hpp"
 
 #include <array>
 #include <system_error>
@@ -25,7 +26,7 @@ std::filesystem::path executable_directory() {
 // working after a rebuild replaces the binary of a running instance: the kernel then
 // marks only the file name as deleted, and the directory stays right.
 std::filesystem::path executable_directory() {
-  return std::filesystem::read_symlink("/proc/self/exe").parent_path();
+  return vecto::platform::current_executable().parent_path();
 }
 #endif
 bool present(const std::filesystem::path& path) {

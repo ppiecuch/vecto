@@ -17,7 +17,7 @@ file(SHA256 "${_zstd_archive}" _zstd_actual)
 if(NOT _zstd_actual STREQUAL _zstd_hash)
   message(FATAL_ERROR "zstd archive checksum differs from dependencies.lock.json")
 endif()
-execute_process(COMMAND python "${CMAKE_SOURCE_DIR}/tools/setup_zstd.py" --check
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/setup_zstd.py" --check
   RESULT_VARIABLE _zstd_check OUTPUT_QUIET)
 if(NOT _zstd_check EQUAL 0)
   message(FATAL_ERROR "zstd cached source does not match its pinned archive")

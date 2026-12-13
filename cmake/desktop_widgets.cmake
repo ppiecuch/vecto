@@ -16,6 +16,16 @@ qt_add_resources(vecto_desktop_widgets vecto_asset_tags
 if(WIN32)
   target_sources(vecto_desktop_widgets PRIVATE src/ui/windows/https_download.cpp)
   target_link_libraries(vecto_desktop_widgets PRIVATE Winhttp.lib Dbghelp.lib)
+elseif(APPLE)
+  target_sources(vecto_desktop_widgets PRIVATE src/ui/linux/https_download.cpp)
+  target_link_libraries(vecto_desktop_widgets PRIVATE Qt6::Network)
+  # Color sampling shares the Linux widgets; the snapshot reads displays through Qt and
+  # the (unused on macOS) desktop portal compiles against QtDBus without a session bus.
+  qt6_wrap_cpp(vecto_portal_moc src/ui/linux/portal_color_picker.hpp TARGET vecto_desktop_widgets)
+  target_sources(vecto_desktop_widgets PRIVATE src/ui/macos/desktop_snapshot_macos.cpp
+    src/ui/linux/portal_color_picker.cpp ${vecto_portal_moc})
+  find_package(Qt6 ${VECTO_QT_VERSION_REQUIREMENT} REQUIRED COMPONENTS DBus)
+  target_link_libraries(vecto_desktop_widgets PRIVATE Qt6::DBus)
 else()
   target_sources(vecto_desktop_widgets PRIVATE src/ui/linux/https_download.cpp)
   target_link_libraries(vecto_desktop_widgets PRIVATE Qt6::Network)
@@ -25,7 +35,7 @@ else()
     src/ui/linux/portal_color_picker.cpp ${vecto_portal_moc})
   target_link_libraries(vecto_desktop_widgets PRIVATE X11::X11 Qt6::DBus)
   # Hover-opened flyouts lend Qt Wayland a popup grab serial before the first click.
-  find_package(Qt6 6.8.4 EXACT REQUIRED COMPONENTS WaylandClient)
+  find_package(Qt6 ${VECTO_QT_VERSION_REQUIREMENT} REQUIRED COMPONENTS WaylandClient)
   # A held mouse drag that crosses native layers reads its real position from the seat.
   target_sources(vecto_desktop_widgets PRIVATE src/ui/linux/wayland_popup_serial.cpp
     src/ui/linux/wayland_pointer_position.cpp)

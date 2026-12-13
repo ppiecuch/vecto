@@ -198,7 +198,7 @@ class ScanStillSource final : public core::VideoFrameSource, public std::enable_
  public:
   ScanStillSource(core::ImageIntent intent, FileStamp stamp)
       : intent_(std::move(intent)), stamp_(stamp),
-        key_(intent_.locator + "|" + std::to_string(stamp.time.time_since_epoch().count()) + "|" +
+        key_(intent_.locator + "|" + std::to_string(static_cast<long long>(stamp.time.time_since_epoch().count())) + "|" +
              std::to_string(stamp.size) + "|" + core::image_decode_settings(intent_)) {}
   std::shared_ptr<const core::ImagePixels> frame(double, bool wait, bool* exact = nullptr) override {
     if (exact) *exact = true;

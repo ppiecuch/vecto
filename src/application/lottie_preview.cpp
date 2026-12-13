@@ -49,7 +49,7 @@ bool nonblocking(Socket socket) {
 }
 bool ready(Socket socket,bool write,std::chrono::milliseconds wait) {
   fd_set set;FD_ZERO(&set);FD_SET(socket,&set);
-  timeval timeout{static_cast<long>(wait.count()/1000),static_cast<long>(wait.count()%1000*1000)};
+  timeval timeout{static_cast<decltype(timeval::tv_sec)>(wait.count()/1000),static_cast<decltype(timeval::tv_usec)>(wait.count()%1000*1000)};
   return select(static_cast<int>(socket+1),write?nullptr:&set,write?&set:nullptr,nullptr,&timeout)>0;
 }
 void send_bytes(Socket socket,std::string_view bytes,std::stop_token stop) {

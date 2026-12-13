@@ -10,18 +10,20 @@ import tarfile
 import urllib.request
 
 from build_parallelism import msbuild_arguments
+import linux_sdk
 from linux_sdk import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / "dependencies.lock.json").read_text())["opentimelineio"]
-LINUX = platform.system() == "Linux"
-PLATFORM = "linux-x64" if LINUX else "windows-x64"
+# The native POSIX lane (Linux x86-64 or macOS arm64): Ninja, clang/gcc, static archives.
+LINUX = platform.system() in ("Linux", "Darwin")
+PLATFORM = linux_sdk.PLATFORM if LINUX else "windows-x64"
 CACHE = Path(os.environ.get("VECTO_SDK_CACHE", ROOT.parent /
-                           (".vecto-sdk-cache-linux-x64" if LINUX else ".vecto-sdk-cache")))
-LANE = "otio-0.18.1-" + ("linux-x64" if LINUX else "msvc-x64") + "-static-release"
+                           (f".vecto-sdk-cache-{linux_sdk.PLATFORM}" if LINUX else ".vecto-sdk-cache")))
+LANE = "otio-0.18.1-" + (linux_sdk.PLATFORM if LINUX else "msvc-x64") + "-static-release"
 PREFIX = CACHE / "installed/otio" / LANE
 COLOR = CACHE / "installed/color" / ("ocio-2.5.2-" +
-        ("linux-x64" if LINUX else "msvc-x64") + "-shared-release")
+        (linux_sdk.PLATFORM if LINUX else "msvc-x64") + "-shared-release")
 RECEIPT = "vecto-otio-sdk.json"
 
 
@@ -116,8 +118,9 @@ if __name__ == "__main__":
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--prefix", type=Path, default=PREFIX)
     args = parser.parse_args()
-    if platform.system() not in ("Linux", "Windows") or platform.machine().lower() not in ("x86_64", "amd64"):
-        raise RuntimeError("The current OTIO SDK recipe supports Linux/Windows x64")
+    if not ((platform.system() in ("Linux", "Windows") and platform.machine().lower() in ("x86_64", "amd64")) or
+            (platform.system() == "Darwin" and platform.machine() == "arm64")):
+        raise RuntimeError("The current OTIO SDK recipe supports Linux/Windows x64 and macOS arm64")
     if args.build:
         build(args.prefix, args.offline)
     else:

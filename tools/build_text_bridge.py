@@ -38,6 +38,10 @@ def main() -> int:
     environment.setdefault("CARGO_BUILD_JOBS", str(os.cpu_count() or 1))
     if args.jobs is not None:
         environment["CARGO_BUILD_JOBS"] = str(args.jobs)
+    # tools/setup_sdks.py puts rustup proxies in the private CARGO_HOME; they must win
+    # over a distribution cargo/rustc that does not understand `+1.88.0`.
+    if (cargo_home / "bin").is_dir():
+        environment["PATH"] = str(cargo_home / "bin") + os.pathsep + environment.get("PATH", "")
     environment.update({"CARGO_HOME": str(cargo_home), "RUSTUP_HOME": str(rustup_home),
                         "CARGO_TARGET_DIR": str(args.target_dir.resolve()),
                         # Encoded flags survive spaces in folder names. The remaps keep the

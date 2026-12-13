@@ -1,10 +1,11 @@
 #include "preview_worker.hpp"
+#include "vecto/platform/executable_path.hpp"
 #include "vecto/core/resource_budget.hpp"
 
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
-#include <sys/prctl.h>
+#include "vecto/platform/posix_process.hpp"
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -135,7 +136,7 @@ class WorkerProcess final {
 };
 
 fs::path worker_executable() {
-  const auto helper = fs::read_symlink("/proc/self/exe").parent_path() / "vecto-preview-worker";
+  const auto helper = vecto::platform::current_executable().parent_path() / "vecto-preview-worker";
   if (!fs::is_regular_file(helper)) throw std::runtime_error("Preview worker runtime is missing; repair the Vecto installation");
   return helper;
 }
@@ -182,7 +183,7 @@ PreviewResult run_preview_worker(const OutputSnapshot& capture, std::span<const 
   const auto helper = worker_executable();
   WorkerGroup group(memory_limit);
   std::array<int, 2> sockets{};
-  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets.data()) != 0)
+  if (platform::stream_socketpair_cloexec(sockets.data()) != 0)
     throw std::runtime_error("Could not open the preview worker channel");
   Descriptor parent_end(sockets[0]), child_end(sockets[1]);
   Descriptor null_device(open("/dev/null", O_RDWR | O_CLOEXEC));
@@ -197,7 +198,7 @@ PreviewResult run_preview_worker(const OutputSnapshot& capture, std::span<const 
     // Only async-signal-safe calls between fork and exec in the threaded desktop.
     // Join the capped group first: nothing the worker allocates escapes the cap.
     const rlimit core_dump{0, 0};
-    if (write(group.procs.fd, "0", 1) != 1 || prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() != parent ||
+    if (write(group.procs.fd, "0", 1) != 1 || !platform::kill_child_with_parent() || getppid() != parent ||
         setrlimit(RLIMIT_CORE, &core_dump) != 0 || dup2(child_end.fd, 0) < 0 || dup2(child_end.fd, 1) < 0 ||
         dup2(null_device.fd, 2) < 0)
       _exit(126);

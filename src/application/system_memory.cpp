@@ -5,6 +5,9 @@
 #include <string>
 #ifdef _WIN32
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <mach/mach.h>
+#include <sys/sysctl.h>
 #else
 #include <unistd.h>
 #endif
@@ -15,6 +18,21 @@ SystemMemory system_memory() {
   MEMORYSTATUSEX status{};
   status.dwLength = sizeof(status);
   if (GlobalMemoryStatusEx(&status)) return {status.ullTotalPhys, status.ullAvailPhys};
+#elif defined(__APPLE__)
+  // Available: free, inactive and purgeable pages, which macOS reclaims without paging out.
+  std::uint64_t total{};
+  std::size_t size = sizeof(total);
+  vm_statistics64_data_t statistics{};
+  mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+  vm_size_t page{};
+  if (sysctlbyname("hw.memsize", &total, &size, nullptr, 0) == 0 && total &&
+      host_page_size(mach_host_self(), &page) == KERN_SUCCESS &&
+      host_statistics64(mach_host_self(), HOST_VM_INFO64,
+                        reinterpret_cast<host_info64_t>(&statistics), &count) == KERN_SUCCESS) {
+    const std::uint64_t pages = std::uint64_t(statistics.free_count) + statistics.inactive_count +
+                                statistics.purgeable_count;
+    return {total, std::min(total, pages * page)};
+  }
 #else
   SystemMemory memory{};
   std::ifstream info("/proc/meminfo"); std::string name, rest; std::uint64_t kib{};

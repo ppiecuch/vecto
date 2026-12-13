@@ -1,5 +1,5 @@
 """Build the locked Ganesh/Vulkan renderer with the Vecto Skia patches (PDF print,
-RGBA_F32 surfaces) in a separate Linux SDK lane."""
+RGBA_F32 surfaces) in a separate Linux x86-64 or macOS arm64 SDK lane."""
 import argparse
 import hashlib
 import json
@@ -13,11 +13,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / "dependencies.lock.json").read_text())["skia"]
 LANE = LOCK["patched_lane"]
-CACHE = Path(os.environ.get("VECTO_SDK_CACHE", ROOT.parent / ".vecto-sdk-cache-linux-x64"))
+MACOS = platform.system() == "Darwin"
+CACHE = Path(os.environ.get("VECTO_SDK_CACHE", ROOT.parent / (
+    ".vecto-sdk-cache-macos-arm64" if MACOS else ".vecto-sdk-cache-linux-x64")))
 PRISTINE = CACHE / "sources/skia" / LOCK["commit"]
 # The patched tree is a separate worktree; the pristine checkout stays unmodified.
 SOURCE = CACHE / "sources" / LANE["source_directory"] / LOCK["commit"]
-BUILD = CACHE / "build/skia" / LOCK["commit"] / LANE["linux_build_variant"]
+VARIANT = LANE["macos_build_variant"] if MACOS else LANE["linux_build_variant"]
+BUILD = CACHE / "build/skia" / LOCK["commit"] / VARIANT
 PATCHES = [ROOT / entry["path"] for entry in LANE["patches"]]
 
 
@@ -98,8 +101,9 @@ def main():
                         help="Seed from an existing checkout; its files are never modified")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
-        parser.error("This recipe requires Linux x86-64")
+    if not ((platform.system() == "Linux" and platform.machine() == "x86_64") or
+            (MACOS and platform.machine() == "arm64")):
+        parser.error("This recipe requires Linux x86-64 or macOS arm64")
     receipt = BUILD / "vecto-skia-sdk.json"
     if args.check:
         data = json.loads(receipt.read_text())
@@ -111,7 +115,7 @@ def main():
         for name, expected in data["files"].items():
             if digest(BUILD / name) != expected:
                 raise RuntimeError("Skia build changed: " + name)
-        print("Pinned patched Linux Ganesh/Vulkan SDK verified")
+        print("Pinned patched Ganesh/Vulkan SDK verified")
         return
     patch_sha = patches_digest()
     prepare_source(args.source_repository)
@@ -136,6 +140,11 @@ def main():
     options.update(skia_use_direct3d=False, skia_use_vulkan=True,
                    skia_use_partition_alloc=False,
                    cc="clang", cxx="clang++", extra_cflags=["-fPIC"])
+    if MACOS:
+        # Ganesh on Vulkan through the KosmicKrisp or MoltenVK driver; Metal stays off so
+        # both platforms share one renderer. Fonts come from CoreText.
+        options.update(target_os="mac", target_cpu="arm64", skia_use_metal=False,
+                       extra_cflags=["-mmacosx-version-min=14.0"])
     options.update(LANE["gn_args"])
     BUILD.mkdir(parents=True, exist_ok=True)
     (BUILD / "args.gn").write_text("\n".join(
@@ -146,10 +155,10 @@ def main():
         raise ValueError("CMAKE_BUILD_PARALLEL_LEVEL must be a positive job count")
     run("ninja", "-C", BUILD, "-j", jobs, "skia")
     receipt.write_text(json.dumps({"commit": LOCK["commit"], "tree": LOCK["git_tree_sha1"],
-        "vma_commit": revision, "platform": "linux-x64", "backend": "Vulkan",
+        "vma_commit": revision, "platform": "macos-arm64" if MACOS else "linux-x64", "backend": "Vulkan",
         "pdf_api_version": LANE["pdf_api_version"], "patch_sha256": patch_sha,
         "files": {name: digest(BUILD / name) for name in ("args.gn", "libskia.a")}}, indent=2) + "\n")
-    print("Locked Ganesh/Vulkan Skia with Vecto patches built for Linux")
+    print("Locked Ganesh/Vulkan Skia with Vecto patches built")
 
 
 if __name__ == "__main__":

@@ -236,13 +236,18 @@ const ProcessInstance* process_instance(std::string& error) {
     available.resize(count);
     if (vkEnumerateInstanceExtensionProperties(nullptr,&count,available.data())!=VK_SUCCESS) available.clear();
   }
-  // Canvas windows present through X11, native Wayland or a Win32 HWND (platform
-  // surface extensions named literally to keep Xlib, libwayland and windows.h out
-  // of this file); output-only processes never create a surface. The color space
-  // extension lets a WSI report extended linear sRGB for HDR-001.
+  // Canvas windows present through X11, native Wayland, a Win32 HWND or a macOS
+  // CAMetalLayer (platform surface extensions named literally to keep Xlib,
+  // libwayland, windows.h and QuartzCore out of this file); output-only processes
+  // never create a surface. The color space extension lets a WSI report extended
+  // linear sRGB for HDR-001.
   for (const char* name:{VK_KHR_SURFACE_EXTENSION_NAME,"VK_KHR_xlib_surface","VK_KHR_wayland_surface",
-                         "VK_KHR_win32_surface",VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME})
+                         "VK_KHR_win32_surface","VK_EXT_metal_surface",VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME})
     if (has_extension(available,name)) owner->extensions.push_back(name);
+  // macOS: KosmicKrisp is a conformant driver, MoltenVK a portability driver that the
+  // loader lists only when the instance opts in.
+  const bool portability=has_extension(available,"VK_KHR_portability_enumeration");
+  if (portability) owner->extensions.push_back("VK_KHR_portability_enumeration");
   owner->surface_maintenance=has_extension(available,VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME) &&
       has_extension(available,VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
   if (owner->surface_maintenance) {
@@ -254,6 +259,7 @@ const ProcessInstance* process_instance(std::string& error) {
   app.pApplicationName="Vecto"; app.apiVersion=VK_API_VERSION_1_1;
   VkInstanceCreateInfo create{};
   create.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO; create.pApplicationInfo=&app;
+  if (portability) create.flags|=0x00000001;  // VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR
   create.enabledExtensionCount=static_cast<std::uint32_t>(owner->extensions.size());
   create.ppEnabledExtensionNames=owner->extensions.data();
   if (vkCreateInstance(&create,nullptr,&owner->instance)!=VK_SUCCESS) { error="Create Vulkan instance failed"; return nullptr; }
@@ -320,6 +326,8 @@ std::shared_ptr<ProcessDevice> create_device(std::uint32_t maximum_queues,std::s
 #endif
   for (const char* name:{VK_KHR_SWAPCHAIN_EXTENSION_NAME,external_memory,external_semaphore})
     if (has_extension(available,name)) owner->device_extensions.push_back(name);
+  // A portability (non-conformant) driver such as MoltenVK must have its subset enabled.
+  if (has_extension(available,"VK_KHR_portability_subset")) owner->device_extensions.push_back("VK_KHR_portability_subset");
   owner->external_interop=has_extension(available,external_memory) &&
       has_extension(available,external_semaphore);
   owner->memory_budget=has_extension(available,VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);

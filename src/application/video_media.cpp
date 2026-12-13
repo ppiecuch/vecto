@@ -1,4 +1,5 @@
 #include "video_codec.hpp"
+#include "vecto/platform/atomic_shared_ptr.hpp"
 #include "video_host_frame.hpp"
 #include "video_analysis_frame.hpp"
 #include "video_reverse_window.hpp"
@@ -738,7 +739,7 @@ class Source final : public core::VideoFrameSource {
   std::size_t reader_bytes_{};
   bool hardware_{};
   std::shared_ptr<std::atomic<bool>> software_only_{std::make_shared<std::atomic<bool>>(false)};
-  std::atomic<std::shared_ptr<Source>> cpu_source_;
+  vecto::platform::atomic_shared_ptr<Source> cpu_source_;
   mutable std::mutex mutex_;
   std::mutex final_mutex_;
   std::condition_variable_any wake_;

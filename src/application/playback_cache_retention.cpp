@@ -149,7 +149,7 @@ void PlaybackCache::retain_frames(const std::shared_ptr<PlaybackSession>& sessio
   std::erase_if(impl_->disk, [&](const auto& record) {
     if (!record.first.starts_with(prefix) || keys.contains(record.first)) return false;
     const auto cost = record.first.capacity() + record.second.file.native().size() * sizeof(std::filesystem::path::value_type) + 256;
-    impl_->disk_metadata -= std::min(impl_->disk_metadata, cost);
+    impl_->disk_metadata -= std::min<decltype(impl_->disk_metadata)>(impl_->disk_metadata, cost);
     return true;
   });
   ++impl_->metrics.revision;
@@ -182,7 +182,7 @@ void PlaybackCache::invalidate_except_checked(const std::shared_ptr<PlaybackSess
   std::erase_if(impl_->disk, [&](const auto& record) {
     if (!record.first.starts_with(prefix) || record.first.find(checked) != std::string::npos) return false;
     const auto cost = record.first.capacity() + record.second.file.native().size() * sizeof(std::filesystem::path::value_type) + 256;
-    impl_->disk_metadata -= std::min(impl_->disk_metadata, cost);
+    impl_->disk_metadata -= std::min<decltype(impl_->disk_metadata)>(impl_->disk_metadata, cost);
     return true;
   });
   ++impl_->metrics.revision;

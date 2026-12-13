@@ -131,7 +131,8 @@ std::shared_ptr<const SourceInfo> source_info(const std::filesystem::path& sourc
   static std::map<std::string, std::weak_ptr<const SourceInfo>> known;
   std::error_code error;
   const auto size = std::filesystem::file_size(source, error);
-  const auto modified = std::filesystem::last_write_time(source, error).time_since_epoch().count();
+  // libc++ counts file_time_type in __int128; the value fits long long (as on Linux).
+  const auto modified = static_cast<long long>(std::filesystem::last_write_time(source, error).time_since_epoch().count());
   const auto key = video_path(source) + '\n' + video_path(executable) + '\n' + std::to_string(size) + '\n' + std::to_string(modified);
   {
     std::lock_guard lock(mutex);

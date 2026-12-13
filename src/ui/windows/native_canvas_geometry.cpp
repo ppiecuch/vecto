@@ -7,6 +7,9 @@
 #include <QtWidgets/private/qapplication_p.h>
 #include "../tablet_input.hpp"
 #endif
+#ifdef __APPLE__
+#include "renderer/macos/metal_layer.hpp"
+#endif
 
 namespace vecto::ui::windows {
 namespace {
@@ -135,6 +138,12 @@ renderer::NativeCanvasTarget native_canvas_target(QWidget& canvas) {
     return {0, wayland->display(), surface};
   }
   return {static_cast<std::uintptr_t>(id), nullptr, nullptr};
+#elif defined(__APPLE__)
+  // macOS: the canvas's native NSView becomes layer-backed by a CAMetalLayer, which
+  // the Vulkan swapchain presents into. Qt positions the view itself, as on Windows.
+  renderer::NativeCanvasTarget target;
+  target.metal_layer = renderer::macos::metal_layer_for_view(reinterpret_cast<void*>(id));
+  return target;
 #else
   // Windows: the Vulkan swapchain presents on the canvas's own native child HWND.
   renderer::NativeCanvasTarget target;

@@ -96,7 +96,7 @@ ReferenceJobResult scan_references(const core::Document& document, const std::ve
           health.state = ReferenceState::missing; health.message = "Missing: " + core::reference_utf8_path(path); break;
         }
         stamp += core::reference_utf8_path(path) + ':' + std::to_string(std::filesystem::file_size(path)) + ':' +
-            std::to_string(std::filesystem::last_write_time(path).time_since_epoch().count()) + '\n';
+            std::to_string(static_cast<long long>(std::filesystem::last_write_time(path).time_since_epoch().count())) + '\n';
       }
       if (health.state == ReferenceState::missing) continue;
       if (const auto previous = cached.find(row.key); previous != cached.end() && previous->second.stamp == stamp) {

@@ -1,6 +1,6 @@
 # The Vulkan canvas presenter and the process Vulkan device, shared by Linux and
-# Windows (both run Skia Ganesh on Vulkan). Only the window-system surface differs:
-# X11/Wayland on Linux, a Win32 HWND on Windows.
+# Windows (both run Skia Ganesh on Vulkan), and macOS. Only the window-system surface
+# differs: X11/Wayland on Linux, a Win32 HWND on Windows, a CAMetalLayer on macOS.
 find_package(Vulkan REQUIRED)
 
 add_library(vecto_product_presenter STATIC
@@ -52,6 +52,14 @@ if(WIN32)
       set_property(TARGET ${_vecto_vulkan_target} PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
     endif()
   endforeach()
+elseif(APPLE)
+  # macOS presents into the canvas view's CAMetalLayer (VK_EXT_metal_surface, served by
+  # the bundled KosmicKrisp driver). SDR for now; the WindowServer composes every
+  # refresh, so like Windows no playback heartbeat is needed.
+  enable_language(OBJCXX)
+  target_sources(vecto_product_presenter PRIVATE
+    src/renderer/macos/macos_color_surface.cpp
+    src/renderer/linux/wayland_playback_heartbeat_unavailable.cpp)
 else()
   target_sources(vecto_product_presenter PRIVATE
     src/renderer/linux/wayland_color_surface.cpp

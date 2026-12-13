@@ -1,4 +1,5 @@
 #include "vecto/application/video_runtime.hpp"
+#include "vecto/platform/executable_path.hpp"
 #include "output_video_process.hpp"
 #include <atomic>
 #include <fstream>
@@ -50,7 +51,7 @@ std::filesystem::path video_executable(std::string_view tool) {
     if (!length || length >= path.size()) throw std::runtime_error("Could not locate the video runtime");
     path.resize(length); directory = std::filesystem::path(path).parent_path();
 #else
-    directory = std::filesystem::read_symlink("/proc/self/exe").parent_path();
+    directory = vecto::platform::current_executable().parent_path();
 #endif
   }
   return directory / tool_name(tool);

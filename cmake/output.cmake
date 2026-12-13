@@ -35,7 +35,8 @@ include(cmake/editorial.cmake)
   endif()
   set(_output_platform_sources src/application/output_verification_win.cpp ${_preview_worker_platform})
   set(_output_platform_libraries "${VECTO_AUDITED_SKIA_SYSTEM_LIBRARIES}" vecto_linux_output_context)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(VECTO_NATIVE_SDK)
+    # POSIX helpers (fork/exec); Linux-only parent-death and cgroup steps are guarded.
     set(_output_platform_sources src/application/output_verification_linux.cpp src/application/preview_worker_linux.cpp)
   endif()
   add_library(vecto_output_renderer STATIC src/application/output_encoding.cpp src/application/output_video.cpp

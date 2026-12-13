@@ -47,6 +47,10 @@
 #include <windows.h>
 #include <vulkan/vulkan.h>
 using Display = void;  // Windows canvases have no X11 connection.
+#elif defined(__APPLE__)
+#define VK_USE_PLATFORM_METAL_EXT
+#include <vulkan/vulkan.h>
+using Display = void;  // macOS canvases have no X11 connection.
 #else
 #include <wayland-client.h>
 #define VK_USE_PLATFORM_XLIB_KHR
@@ -287,7 +291,7 @@ class LinuxCompositionPresenter::Impl final {
     metrics_.hwnd_epoch=epoch; metrics_.hwnd_epochs=1;
     if (!canvas.valid() || size.empty()) return fail("A live native canvas and nonzero size are required");
     if (terminal_latch.load()) return fail("Vulkan GPU process is terminal after an earlier device failure");
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__APPLE__)
     if (!canvas.wayland()) {
       display_=XOpenDisplay(nullptr);
       if (!display_) return fail("Vecto Vulkan requires an X11 display or a native Wayland canvas");
@@ -313,6 +317,12 @@ class LinuxCompositionPresenter::Impl final {
     surface_info.hinstance=GetModuleHandleW(nullptr);
     surface_info.hwnd=static_cast<HWND>(canvas.win32_window);
     if (!check(vkCreateWin32SurfaceKHR(instance_,&surface_info,nullptr,&native_surface_),"Create Win32 Vulkan surface")) return false;
+#elif defined(__APPLE__)
+    if (!canvas.metal()) return fail("Vecto Vulkan on macOS requires a Metal-backed canvas view");
+    VkMetalSurfaceCreateInfoEXT surface_info{};
+    surface_info.sType=VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT;
+    surface_info.pLayer=static_cast<const CAMetalLayer*>(canvas.metal_layer);
+    if (!check(vkCreateMetalSurfaceEXT(instance_,&surface_info,nullptr,&native_surface_),"Create Metal Vulkan surface")) return false;
 #else
     if (canvas.wayland()) {
       VkWaylandSurfaceCreateInfoKHR surface_info{};
@@ -965,7 +975,7 @@ class LinuxCompositionPresenter::Impl final {
     if (native_surface_) vkDestroySurfaceKHR(instance_,native_surface_,nullptr);
     // The Vulkan WSI driver may register Xlib extension-close callbacks. Keep
     // its instance (and loaded driver code) alive until XCloseDisplay runs them.
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__APPLE__)
     if (display_) XCloseDisplay(display_);
 #endif
     if(shared_) { const RenderCacheScope caches(shared_->caches);forget_particle_presentation(this);forget_particle_presentation(&playback_cache_); }

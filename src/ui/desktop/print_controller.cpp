@@ -1,4 +1,5 @@
 #include "print_controller.hpp"
+#include "vecto/platform/atomic_shared_ptr.hpp"
 #include "print_device.hpp"
 #include "print_settings.hpp"
 #include "print_presets.hpp"
@@ -132,7 +133,7 @@ struct PrintController::Impl final {
   QString operation;
   PrintDevices devices;
   std::shared_ptr<Job> current;
-  std::atomic<std::shared_ptr<const PrintPreview>> published_preview;
+  vecto::platform::atomic_shared_ptr<const PrintPreview> published_preview;
   QJsonArray history;
   QJsonArray presets;
   QString presets_error, preset_result;

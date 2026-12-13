@@ -1,7 +1,8 @@
 #include "output_verification.hpp"
+#include "vecto/platform/executable_path.hpp"
 #include "output_verification_result.hpp"
 
-#include <sys/prctl.h>
+#include "vecto/platform/posix_process.hpp"
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -29,7 +30,7 @@ class VerificationChild final {
 };
 
 std::filesystem::path verifier_executable() {
-  const auto helper = std::filesystem::read_symlink("/proc/self/exe").parent_path() /
+  const auto helper = vecto::platform::current_executable().parent_path() /
                       "vecto-output-verify";
   if (!std::filesystem::is_regular_file(helper))
     throw std::runtime_error("Output verifier runtime is missing; repair the Vecto installation");
@@ -65,8 +66,14 @@ image_io::DecodedImage verify_output_in_process(const std::filesystem::path& fil
     constexpr rlim_t budget = 1024ULL * 1024 * 1024;
     const rlimit memory{budget, budget};
     const rlimit core_dump{0, 0};
-    if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() != parent ||
+#if defined(__APPLE__)
+    // macOS does not enforce RLIMIT_AS (setting it fails), so only cores are capped.
+    (void)memory;
+    if (getppid() != parent || setrlimit(RLIMIT_CORE, &core_dump) != 0)
+#else
+    if (!platform::kill_child_with_parent() || getppid() != parent ||
         setrlimit(RLIMIT_AS, &memory) != 0 || setrlimit(RLIMIT_CORE, &core_dump) != 0)
+#endif
       _exit(126);
     execv(argv[0], argv.data());
     _exit(127);

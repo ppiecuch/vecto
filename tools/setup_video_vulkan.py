@@ -15,7 +15,10 @@ import setup_video_linux as recipe
 import video_codec_policy as policy
 
 
-LANE = "ffmpeg-9.0.2-vulkan-spike-linux-x64"
+# macOS uses the same FFmpeg 9.0.2 source and corrections but the open-codecs-2 policy of
+# Windows: Apple's Vulkan drivers (KosmicKrisp, MoltenVK) have no Vulkan Video encode.
+LANE = ("ffmpeg-9.0.2-open-macos-arm64" if recipe.sdk.MACOS
+        else "ffmpeg-9.0.2-vulkan-spike-linux-x64")
 ROOT = recipe.sdk.CACHE / "build/video" / LANE
 PREFIX = recipe.sdk.CACHE / "installed/video" / LANE
 LOCK = {
@@ -51,7 +54,8 @@ def activate():
     recipe.PREFIX = PREFIX
     recipe.sources.CACHE = ROOT / "cache"
     recipe.FFMPEG_PATCH = recipe.sdk.ROOT / "tools/patches/ffmpeg-9-restricted-warnings.patch"
-    policy.enable_vulkan_av1()
+    if not recipe.sdk.MACOS:
+        policy.enable_vulkan_av1()
 
 
 def main():
@@ -89,6 +93,14 @@ def main():
         if receipt.get("video_usage_patch_sha256") != recipe.sdk.digest(VIDEO_USAGE_PATCH):
             raise RuntimeError("Vulkan video image-usage patch changed; rebuild the isolated SDK")
         binaries = [prefix / "bin/ffmpeg", prefix / "bin/ffprobe"]
+        if recipe.sdk.MACOS:
+            binaries.extend(sorted(path for path in (prefix / "lib").glob("*.dylib") if not path.is_symlink()))
+            for binary in binaries:
+                commands = subprocess.check_output(["otool", "-l", str(binary)], text=True)
+                paths = [line.split()[1] for line in commands.splitlines() if line.strip().startswith("path ")]
+                if "@loader_path" not in paths or "@loader_path/../lib" not in paths:
+                    raise RuntimeError(f"Invalid isolated runtime search path in {binary}: {paths}")
+            return
         binaries.extend(sorted(path for path in (prefix / "lib").glob("*.so.*") if not path.is_symlink()))
         for binary in binaries:
             dynamic = subprocess.check_output(["readelf", "-d", str(binary)], text=True)

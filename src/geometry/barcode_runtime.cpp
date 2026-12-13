@@ -1,4 +1,5 @@
 #include "barcode_runtime.hpp"
+#include "vecto/platform/executable_path.hpp"
 #include "vecto/core/barcode_options.hpp"
 
 #include <zint.h>
@@ -39,7 +40,7 @@ std::filesystem::path bundled_library() {
   }
 #else
   std::error_code error;
-  executable = std::filesystem::read_symlink("/proc/self/exe", error);
+  executable = vecto::platform::current_executable(error);
 #endif
   if (!executable.empty()) {
     const auto adjacent = executable.parent_path() / VECTO_ZINT_FILENAME;

@@ -9,14 +9,16 @@ import subprocess
 import tarfile
 import urllib.request
 
+import linux_sdk
 from linux_sdk import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / "dependencies.lock.json").read_text())["eigen"]
-LINUX = platform.system() == "Linux"
-PLATFORM = "linux-x64" if LINUX else "msvc-x64"
+# The native POSIX lane (Linux x86-64 or macOS arm64): Ninja, clang/gcc, static archives.
+LINUX = platform.system() in ("Linux", "Darwin")
+PLATFORM = linux_sdk.PLATFORM if LINUX else "msvc-x64"
 CACHE = Path(os.environ.get("VECTO_SDK_CACHE", ROOT.parent /
-                           (".vecto-sdk-cache-linux-x64" if LINUX else ".vecto-sdk-cache")))
+                           (f".vecto-sdk-cache-{linux_sdk.PLATFORM}" if LINUX else ".vecto-sdk-cache")))
 LANE = f'eigen-{LOCK["version"]}-{PLATFORM}-headers'
 PREFIX = CACHE / "installed/eigen" / LANE
 RECEIPT = "vecto-eigen-sdk.json"
@@ -124,8 +126,9 @@ if __name__ == "__main__":
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--prefix", type=Path, default=PREFIX)
     args = parser.parse_args()
-    if platform.system() not in ("Linux", "Windows") or platform.machine().lower() not in ("x86_64", "amd64"):
-        raise RuntimeError("The Eigen SDK recipe supports Linux/Windows x64")
+    if not ((platform.system() in ("Linux", "Windows") and platform.machine().lower() in ("x86_64", "amd64")) or
+            (platform.system() == "Darwin" and platform.machine() == "arm64")):
+        raise RuntimeError("The Eigen SDK recipe supports Linux/Windows x64 and macOS arm64")
     if args.build:
         build(args.prefix, args.offline)
     else:

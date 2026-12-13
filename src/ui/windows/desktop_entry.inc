@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
   // native windows (X11 or Win32): configuring that tree serializes every panel resize,
   // and on Windows moving a native dock leaves stale copied pixels.
   QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
-#ifndef _WIN32
+#if defined(__linux__)
 #ifdef VECTO_DESKTOP_HARNESS
   // Smokes drive X11 (xdotool, a private Xephyr display), never the user's session.
   if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "xcb");
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
   vecto::ui::windows::install_calibration_clip_opener(); // Lens Calibration clip files (TRACK-004)
   vecto::ui::windows::install_screen_loss_recovery();
   vecto::ui::windows::initialize_video_preferences();
-#ifndef _WIN32
+#if defined(__linux__)
   if (QGuiApplication::platformName() != QStringLiteral("xcb") &&
       !QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
     std::fprintf(stderr, "Vecto Linux requires Qt xcb (X11/XWayland) or Wayland. Set QT_QPA_PLATFORM=xcb or wayland.\n");

@@ -30,15 +30,21 @@ vecto_deploy_color(vecto-cli)
 vecto_deploy_image_io(vecto-cli)
 vecto_deploy_video(vecto-cli)
 
-if(WIN32)
+if(APPLE)
+  # Static Qt: the offscreen platform plugin links into the executable itself, so
+  # there is no runtime to deploy beside it (the verifier is found next to vecto-cli).
+  qt_import_plugins(vecto-cli INCLUDE Qt6::QOffscreenIntegrationPlugin)
+  set(_cli_offscreen "")
+elseif(WIN32)
   target_link_libraries(vecto-cli PRIVATE shell32)
   set(_cli_offscreen "${VECTO_QT_ROOT}/plugins/platforms/qoffscreen.dll")
 else()
   set(_cli_offscreen "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/platforms/libqoffscreen.so")
 endif()
-if(NOT EXISTS "${_cli_offscreen}")
+if(APPLE)
+elseif(NOT EXISTS "${_cli_offscreen}")
   message(FATAL_ERROR "The headless exporter requires the pinned Qt offscreen plugin: ${_cli_offscreen}")
-endif()
+else()
 add_custom_command(TARGET vecto-cli POST_BUILD
   COMMAND "${CMAKE_COMMAND}"
     "-DVECTO_RUNTIME_OUTPUT_DIR=$<TARGET_FILE_DIR:vecto-cli>"
@@ -48,6 +54,7 @@ add_custom_command(TARGET vecto-cli POST_BUILD
     "-DVECTO_RUNTIME_WINDOWS=${WIN32}"
     -P "${CMAKE_CURRENT_LIST_DIR}/deploy_cli_runtime.cmake"
   VERBATIM)
+endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set_target_properties(vecto-cli vecto-output-verify PROPERTIES

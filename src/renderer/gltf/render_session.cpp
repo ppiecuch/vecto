@@ -1,4 +1,5 @@
 #include "vecto/platform/environment.hpp"
+#include "vecto/platform/executable_path.hpp"
 #include "render_session.hpp"
 #include "artwork_import.hpp"
 #include "artwork_conversion.hpp"
@@ -48,7 +49,7 @@ std::filesystem::path material_package_folder() {
     buffer.resize(buffer.size() * 2);
   }
 #else
-  return std::filesystem::read_symlink("/proc/self/exe").parent_path() / "gltf-materials";
+  return vecto::platform::current_executable().parent_path() / "gltf-materials";
 #endif
 }
 std::size_t minimum_session_bytes(unsigned width,unsigned height) {

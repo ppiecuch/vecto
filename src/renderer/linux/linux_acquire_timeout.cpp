@@ -1,6 +1,6 @@
 #include "linux_acquire_timeout.hpp"
 
-#if !defined(_WIN32)
+#if defined(__linux__)
 #include <wayland-client.h>
 #include <vulkan/vulkan.h>
 
@@ -9,7 +9,7 @@
 
 namespace vecto::renderer::linux_platform {
 
-#if !defined(_WIN32)
+#if defined(__linux__)
 namespace {
 
 constexpr std::uint64_t implicit_sync_acquire_ns = 2'000'000;
@@ -47,7 +47,7 @@ bool compositor_offers_explicit_sync(wl_display* display) {
 #endif
 
 std::uint64_t minimum_acquire_timeout(VkPhysicalDevice_T* physical, const LinuxNativeCanvas& canvas) {
-#if defined(_WIN32)
+#if !defined(__linux__)
   (void)physical;
   (void)canvas;
   return 0;

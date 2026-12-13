@@ -9,8 +9,9 @@ get_target_property(_vecto_sources Vecto SOURCES)
 set(_vecto_app_sources)
 set(_vecto_executable_sources)
 foreach(_source IN LISTS _vecto_sources)
-  # Other object libraries' objects and the Windows resource script stay with each executable.
-  if(_source STREQUAL _vecto_entry_source OR _source MATCHES "^\\$<TARGET_OBJECTS:" OR _source MATCHES "\\.rc$")
+  # Other object libraries' objects, the Windows resource script and the macOS bundle icon
+  # stay with each executable.
+  if(_source STREQUAL _vecto_entry_source OR _source MATCHES "^\\$<TARGET_OBJECTS:" OR _source MATCHES "\\.(rc|icns)$")
     list(APPEND _vecto_executable_sources "${_source}")
   else()
     list(APPEND _vecto_app_sources "${_source}")

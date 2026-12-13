@@ -52,7 +52,7 @@ std::optional<std::vector<core::Particle3DCondition>> spawn_tests(const core::Pa
 // flips/2 + 1 times (once without a Condition); other chains may start once a step. Chains resolve in order; Source cycles may
 // take any slot.
 std::uint64_t requested_slots(const core::Particle3DFrame& frame,std::uint32_t emitted_ticks) {
-  const auto capacity=std::uint64_t(frame.capacity),emitters=frame.emitters.size();
+  const auto capacity=std::uint64_t(frame.capacity),emitters=std::uint64_t(frame.emitters.size());
   struct Spawn final {
     double rate{},burst{},interval{},spacing{};bool rated{},bursts{},stepwise{},travel{};
     std::optional<std::vector<core::Particle3DCondition>> tests; // The first step's, while every step agrees.

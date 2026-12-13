@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include "vecto/platform/atomic_shared_ptr.hpp"
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -25,7 +26,7 @@ class AudioStreamSource {
   [[nodiscard]] std::shared_ptr<const SoundAudioData> peaks() const noexcept;
   void publish_peaks(std::shared_ptr<const SoundAudioData>) const noexcept;
  private:
-  mutable std::atomic<std::shared_ptr<const SoundAudioData>> peaks_;
+  mutable platform::atomic_shared_ptr<const SoundAudioData> peaks_;
 };
 // One second of source PCM per admitted voice, at most 32 readers. Owned by a
 // render session, never by authored state or the device callback.

@@ -46,10 +46,28 @@
         "CMAKE_C_COMPILER": "gcc",
         "CMAKE_CXX_COMPILER": "g++"
       }
+    },
+    {
+      "name": "macos",
+      "inherits": "base",
+      "displayName": "macOS arm64 Release",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "environment": {
+        "VECTO_SDK_CACHE": "${sourceParentDir}/.vecto-sdk-cache-macos-arm64"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "26.0",
+        "VECTO_QT_ROOT": "$env{VECTO_QT_ROOT}",
+        "VECTO_ENABLE_SOLID_RENDER": "OFF"
+      }
     }
   ],
   "buildPresets": [
     { "name": "windows", "configurePreset": "windows", "targets": [ "Vecto" ] },
-    { "name": "linux", "configurePreset": "linux", "targets": [ "Vecto" ] }
+    { "name": "linux", "configurePreset": "linux", "targets": [ "Vecto" ] },
+    { "name": "macos", "configurePreset": "macos", "targets": [ "Vecto" ] }
   ]
 }

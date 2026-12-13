@@ -20,7 +20,7 @@ FFMPEG_PATCH = sdk.ROOT / "tools/patches/ffmpeg-restricted-warnings.patch"
 
 def check(prefix):
     receipt = sdk.check_receipt(prefix, "vecto-video-sdk.json", LOCK,
-        ("bin/ffmpeg", "bin/ffprobe", "lib/libavcodec.so", "licenses/ffmpeg-COPYING.LGPLv2.1",
+        ("bin/ffmpeg", "bin/ffprobe", sdk.shared_library("avcodec"), "licenses/ffmpeg-COPYING.LGPLv2.1",
          "licenses/aom-LICENSE", "licenses/opus-COPYING", "licenses/zlib-LICENSE", "codec-policy.json", "sources/build-recipe.json"))
     if receipt.get("recipe_sha256") != sdk.digest(Path(__file__)) or receipt.get("policy_sha256") != sdk.digest(Path(policy.__file__)):
         raise RuntimeError("FFmpeg build recipe/policy changed; rebuild the video SDK")
@@ -50,6 +50,10 @@ def main():
         env["PKG_CONFIG_PATH"] = str(prefix / "lib/pkgconfig")
         # CMake seeds its flags from these; the Release type still adds -O3.
         env["CFLAGS"] = env["CXXFLAGS"] = sdk.PATH_MAP
+        if sdk.MACOS:
+            # Apple clang 21 rejects libaom's intentionally unterminated 8-byte file magic
+            # (kFileMagic = "filmgrn1") under warnings-as-errors; GCC does not warn.
+            env["CFLAGS"] += " -Wno-error=unterminated-string-initialization"
 
         def run(command, directory):
             subprocess.run(list(map(str, command)), cwd=directory, env=env, check=True)
@@ -66,7 +70,10 @@ def main():
                  "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_INSTALL_PREFIX=" + str(prefix),
                  "-DCMAKE_INSTALL_LIBDIR=lib", "-DCMAKE_POSITION_INDEPENDENT_CODE=ON", "-DBUILD_SHARED_LIBS=OFF",
                  "-DENABLE_TESTS=OFF", "-DENABLE_EXAMPLES=OFF", "-DENABLE_TOOLS=OFF", "-DENABLE_DOCS=OFF",
-                 "-DCONFIG_AV1_HIGHBITDEPTH=1", "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"], BUILD)
+                 "-DCONFIG_AV1_HIGHBITDEPTH=1", "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON",
+                 # Explicit, so a reconfigured build folder picks up changed flags.
+                 "-DCMAKE_C_FLAGS=" + env["CFLAGS"], "-DCMAKE_CXX_FLAGS=" + env["CXXFLAGS"],
+                 *(["-DCMAKE_OSX_DEPLOYMENT_TARGET=" + sdk.MACOS_DEPLOYMENT_TARGET] if sdk.MACOS else [])], BUILD)
             run(["cmake", "--build", BUILD / "aom", "--parallel", jobs, "--target", "install"], BUILD)
         finally:
             os.environ["PATH"] = previous_path
@@ -89,8 +96,12 @@ def main():
         ffmpeg_source = BUILD / "ffmpeg-source"
         shutil.copytree(acquired["ffmpeg"], ffmpeg_source, dirs_exist_ok=True)
         run(["patch", "-p1", "--input", FFMPEG_PATCH], ffmpeg_source)
+        # Apple's linker spells it -fatal_warnings; dylibs are found through @rpath.
+        fatal = "-Wl,-fatal_warnings" if sdk.MACOS else "-Wl,--fatal-warnings"
         command = [str(ffmpeg_source / "configure"), "--prefix=" + str(prefix), *policy.CONFIGURE,
-                   "--extra-ldflags=-Wl,--fatal-warnings", "--fatal-warnings"]
+                   "--extra-ldflags=" + fatal, "--fatal-warnings"]
+        if sdk.MACOS:
+            command += ["--install-name-dir=@rpath", "--cc=clang", "--cxx=clang++"]
         run(command, ffmpeg)
         policy.audit_configuration(ffmpeg)
         # The libraries report their configure line and data folder at run time.
@@ -98,8 +109,21 @@ def main():
         header.write_text(header.read_text().replace(str(sdk.CACHE), sdk.NEUTRAL_CACHE))
         # Feature probes deliberately compile incompatible declarations. Enforce
         # warnings as errors on production compilation, after those probes.
+        if sdk.MACOS:
+            # FFmpeg's Darwin link line still passes -single_module, which Apple's linker
+            # reports as obsolete; with -fatal_warnings that warning would fail the link.
+            config_mak = ffmpeg / "ffbuild/config.mak"
+            config_mak.write_text(config_mak.read_text().replace(" -Wl,-single_module", ""))
         with (ffmpeg / "ffbuild/config.mak").open("a") as config:
-            config.write(f"\nCFLAGS += -Werror {sdk.PATH_MAP}\nLDFLAGS += -Wl,-rpath,'$$ORIGIN:$$ORIGIN/../lib'\n")
+            if sdk.MACOS:
+                # Clang reports aac_ac3_parser.c's bit_rate as maybe-uninitialized: this
+                # policy builds only the AC3 parser, so the AAC branch is compiled out.
+                # Likewise vp8dsp.c's VP7 loop filters are unused without the VP7 decoder.
+                config.write(f"\nCFLAGS += -Werror -Wno-error=sometimes-uninitialized "
+                             f"-Wno-error=unused-function {sdk.PATH_MAP}\n"
+                             "LDFLAGS += -Wl,-rpath,@loader_path -Wl,-rpath,@loader_path/../lib\n")
+            else:
+                config.write(f"\nCFLAGS += -Werror {sdk.PATH_MAP}\nLDFLAGS += -Wl,-rpath,'$$ORIGIN:$$ORIGIN/../lib'\n")
         run(["make", "-j", jobs], ffmpeg)
         run(["make", "install"], ffmpeg)
         licenses = prefix / "licenses"

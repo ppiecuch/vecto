@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 
 POLICY = "open-codecs-2"
 # PNG, QuickTime Animation and CineForm are royalty-free intermediate codecs for MOV.
@@ -65,8 +66,9 @@ def require_exact(label, actual, expected):
 
 def audit_configuration(build):
     text = (build / "config_components.h").read_text()
+    hwaccels = ("av1_vulkan",) if "--enable-hwaccel=av1_vulkan" in CONFIGURE else ()
     for kind, allowed in (("ENCODER", ENCODERS), ("DECODER", DECODERS), ("PARSER", PARSERS + CONTAINER_PARSERS),
-                          ("HWACCEL", ("av1_vulkan",)), ("MUXER", MUXERS)):
+                          ("HWACCEL", hwaccels), ("MUXER", MUXERS)):
         actual = set(re.findall(r"^#define CONFIG_(\w+)_" + kind + r" 1$", text, re.M))
         require_exact(kind.lower(), actual, {name.upper() for name in allowed})
 
@@ -83,7 +85,8 @@ def audit(prefix):
         require_exact(kind, actual, allowed)
         inventories[kind] = sorted(actual)
     dll_directory = os.add_dll_directory(str(prefix / "bin")) if os.name == "nt" else None
-    libraries = list((prefix / "bin").glob("avcodec-*.dll")) if os.name == "nt" else [prefix / "lib/libavcodec.so"]
+    libraries = (list((prefix / "bin").glob("avcodec-*.dll")) if os.name == "nt" else
+                 [prefix / "lib/libavcodec.dylib"] if sys.platform == "darwin" else [prefix / "lib/libavcodec.so"])
     if len(libraries) != 1:
         raise RuntimeError("Expected exactly one bundled shared libavcodec")
     library = ctypes.CDLL(str(libraries[0]))

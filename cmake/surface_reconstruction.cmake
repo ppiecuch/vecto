@@ -4,7 +4,7 @@
 if(WIN32)
   set(_surface_platform msvc-x64)
 else()
-  set(_surface_platform linux-x64)
+  set(_surface_platform ${VECTO_NATIVE_PLATFORM})
 endif()
 set(VECTO_POISSON_ROOT "$ENV{VECTO_SDK_CACHE}/installed/poisson/poisson-18.76-${_surface_platform}-headers"
   CACHE PATH "Verified optional Poisson surface reconstruction SDK")

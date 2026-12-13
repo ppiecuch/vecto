@@ -19,7 +19,7 @@ file(SHA256 "${_physics_archive}" _physics_actual)
 if(NOT _physics_actual STREQUAL _physics_hash)
   message(FATAL_ERROR "Box2D archive checksum differs from dependencies.lock.json")
 endif()
-execute_process(COMMAND python "${CMAKE_SOURCE_DIR}/tools/setup_box2d.py" --check
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/setup_box2d.py" --check
   RESULT_VARIABLE _physics_check OUTPUT_QUIET)
 if(NOT _physics_check EQUAL 0)
   message(FATAL_ERROR "Box2D cached source does not match its pinned archive")

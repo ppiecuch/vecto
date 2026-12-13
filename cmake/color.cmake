@@ -10,8 +10,8 @@ if(NOT VECTO_OCIO_ROOT)
   else()
     get_filename_component(_color_cache "${CMAKE_SOURCE_DIR}/../.vecto-sdk-cache" ABSOLUTE)
   endif()
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(VECTO_OCIO_ROOT "${_color_cache}/installed/color/ocio-2.5.2-linux-x64-shared-release")
+  if(VECTO_NATIVE_SDK)
+    set(VECTO_OCIO_ROOT "${_color_cache}/installed/color/ocio-2.5.2-${VECTO_NATIVE_PLATFORM}-shared-release")
   else()
     set(VECTO_OCIO_ROOT "${_color_cache}/installed/color/ocio-2.5.2-msvc-x64-shared-release")
   endif()
@@ -29,9 +29,9 @@ if(NOT EXISTS "${VECTO_OCIO_ROOT}/vecto-color-sdk.json")
   message(STATUS "Verified OCIO SDK absent; run python tools/setup_ocio.py --build")
   return()
 endif()
-find_program(_color_python python REQUIRED)
+find_program(_color_python NAMES python3 python REQUIRED)
 set(_color_recipe setup_ocio.py)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(VECTO_NATIVE_SDK)
   set(_color_recipe setup_color_linux.py)
 endif()
 execute_process(COMMAND "${_color_python}" "${CMAKE_SOURCE_DIR}/tools/${_color_recipe}"
@@ -75,5 +75,13 @@ function(vecto_deploy_color target)
         "$<TARGET_FILE_DIR:${target}>/licenses/color"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_lcms2_source}/LICENSE"
         "$<TARGET_FILE_DIR:${target}>/licenses/color/LittleCMS-LICENSE.txt" VERBATIM)
+  elseif(APPLE)
+    # Beside the executable under its install name (@rpath/libOpenColorIO.<abi>.dylib).
+    set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "@executable_path")
+    add_custom_command(TARGET ${target} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:OpenColorIO::OpenColorIO>
+        "$<TARGET_FILE_DIR:${target}>/$<TARGET_SONAME_FILE_NAME:OpenColorIO::OpenColorIO>"
+      COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${VECTO_OCIO_ROOT}/licenses"
+        "$<TARGET_FILE_DIR:${target}>/licenses/color" VERBATIM)
   endif()
 endfunction()

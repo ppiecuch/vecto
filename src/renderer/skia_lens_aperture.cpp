@@ -81,7 +81,7 @@ std::optional<LensAperture> lens_aperture(SkSurface& factory, const core::Evalua
   if (!surface) return {};
   ++metrics.effect_surface_allocations;
   metrics.largest_effect_surface_bytes =
-      std::max(metrics.largest_effect_surface_bytes, std::uint64_t(edge) * edge * sizeof(std::uint16_t) * 4);
+      std::max<std::uint64_t>(metrics.largest_effect_surface_bytes, std::uint64_t(edge) * edge * sizeof(std::uint16_t) * 4);
   auto& canvas = *surface->getCanvas();
   canvas.clear(SK_ColorTRANSPARENT);
   bool complete = true;

@@ -243,6 +243,7 @@
       ],
       "source_directory": "skia-pdf",
       "linux_build_variant": "linux-x64-release-ganesh-vulkan-pdf",
+      "macos_build_variant": "macos-arm64-release-ganesh-vulkan-pdf",
       "windows_build_variant": "msvc-x64-release-ganesh-vulkan-pdf",
       "platform_status": "Linux x64 and Windows x64 lanes; the macOS patched lane is not provisioned, so its Ganesh has no RGBA_F32 surfaces"
     }

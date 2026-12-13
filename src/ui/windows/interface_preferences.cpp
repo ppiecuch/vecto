@@ -54,9 +54,14 @@ ScaleState& scale_state() {
 
 void refresh_window_scaling() {
   // Qt has no public live global-scale setter. Keep this Qt 6.8.4-specific
-  // adapter here and requalify it when upgrading the pinned SDK. Reinitializing
-  // the global multiplier preserves Qt's native per-monitor DPI/hotplug logic.
+  // adapter here (6.12.1 on macOS, whose QHighDpiScaling entry points match)
+  // and requalify it when upgrading the pinned SDK. Reinitializing the global
+  // multiplier preserves Qt's native per-monitor DPI/hotplug logic.
+#if defined(__APPLE__)
+  static_assert(QT_VERSION == QT_VERSION_CHECK(6, 12, 1));
+#else
   static_assert(QT_VERSION == QT_VERSION_CHECK(6, 8, 4));
+#endif
   // The rounding policy was resolved at startup; Qt's public policy setter is
   // startup-only, so retain it while re-reading the scale configuration.
   const auto rounding_policy = qgetenv("QT_SCALE_FACTOR_ROUNDING_POLICY");

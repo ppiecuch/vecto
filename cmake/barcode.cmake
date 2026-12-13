@@ -7,7 +7,7 @@ endif()
 file(READ "${CMAKE_SOURCE_DIR}/dependencies.lock.json" _zint_lock)
 string(JSON _zint_commit GET "${_zint_lock}" zint commit)
 set(_zint_source "${_zint_cache}/sources/zint/zint-${_zint_commit}")
-execute_process(COMMAND python "${CMAKE_SOURCE_DIR}/tools/setup_zint.py" --check
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/setup_zint.py" --check
   RESULT_VARIABLE _zint_check OUTPUT_QUIET)
 if(NOT _zint_check EQUAL 0)
   message(FATAL_ERROR "Locked Zint SDK is missing or modified. Run python tools/setup_zint.py.")
@@ -31,7 +31,7 @@ add_subdirectory("${_zint_source}" "${CMAKE_BINARY_DIR}/zint" EXCLUDE_FROM_ALL)
 set_directory_properties(PROPERTIES COMPILE_DEFINITIONS "${_zint_parent_definitions}")
 set_target_properties(zint PROPERTIES COMPILE_WARNING_AS_ERROR ON)
 target_include_directories(vecto_model SYSTEM PRIVATE "${_zint_source}/backend")
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(VECTO_NATIVE_SDK)
   # Relative to the executable: a distributed binary must not contain the build folder.
   target_compile_definitions(vecto_model PRIVATE
     VECTO_ZINT_LIBRARY="$<PATH:RELATIVE_PATH,$<TARGET_FILE:zint>,${CMAKE_BINARY_DIR}>")

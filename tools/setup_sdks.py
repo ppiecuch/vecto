@@ -27,15 +27,38 @@ WINDOWS = [*SOURCES, ("qt_windows", []), ("skia_windows", ["--compiler", "clang-
            ("video_windows", ["--build"]), *SHARED, ("filament", ["--build"])]
 LINUX = [*SOURCES, ("qt_linux", []), ("skia_linux", []), ("color_linux", ["--build"]),
          ("image_linux", ["--build"]), ("video_vulkan", ["--build"]), *SHARED]
+# macOS arm64 shares the native POSIX recipes. Qt is not built: point VECTO_QT_ROOT at a
+# static Qt 6.12+ (cmake --preset macos). Vulkan is the Khronos loader plus KosmicKrisp.
+# The OptiX path tracer needs NVIDIA hardware and is not built.
+MACOS = [*SOURCES, ("vulkan_macos", ["--build"]), ("skia_linux", []), ("color_linux", ["--build"]),
+         ("image_linux", ["--build"]), ("video_vulkan", ["--build"]),
+         *(entry for entry in SHARED if entry[0] != "solid")]
 
 
 def setup_rust(windows: bool, environment: dict[str, str], cache: Path) -> None:
     if not shutil.which("rustup"):
         raise SystemExit("rustup is not on PATH. Install it from https://rustup.rs and open a new terminal.")
-    target = "x86_64-pc-windows-msvc" if windows else "x86_64-unknown-linux-gnu"
+    target = ("x86_64-pc-windows-msvc" if windows else "aarch64-apple-darwin"
+              if platform.system() == "Darwin" else "x86_64-unknown-linux-gnu")
     environment = {**environment, "CARGO_HOME": str(cache / "cargo-home"),
                    "RUSTUP_HOME": str(cache / "rustup-home")}
-    for command in (["rustup", "toolchain", "install", RUST, "--profile", "minimal"],
+    # rustup 1.28+ refuses to install toolchains into a CARGO_HOME that has no rustup
+    # of its own ("rustup is not installed at ..."): give the private home a copy.
+    private = cache / "cargo-home/bin" / Path(shutil.which("rustup")).name
+    if not private.exists():
+        private.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(shutil.which("rustup")).resolve(), private)
+    # Its cargo/rustc proxies come first on PATH, so `+1.88.0` works even where a
+    # distribution cargo (MacPorts, Homebrew, apt) precedes ~/.cargo/bin.
+    for proxy in ("cargo", "rustc"):
+        link = private.with_name(proxy + private.suffix)
+        if not link.exists():
+            if windows:
+                shutil.copy2(private, link)
+            else:
+                link.symlink_to(private.name)
+    environment["PATH"] = str(private.parent) + os.pathsep + environment.get("PATH", "")
+    for command in (["rustup", "toolchain", "install", RUST, "--profile", "minimal", "--no-self-update"],
                     ["rustup", "target", "add", "--toolchain", RUST, target],
                     ["cargo", f"+{RUST}", "fetch", "--locked", "--target", target]):
         subprocess.run(command, cwd=ROOT, env=environment, check=True)
@@ -50,16 +73,22 @@ def main() -> int:
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     windows = platform.system() == "Windows"
-    if not windows and platform.system() != "Linux":
-        parser.error("Vecto builds on Windows x64 and Linux x64")
-    default = ROOT.parent / (".vecto-sdk-cache" if windows else ".vecto-sdk-cache-linux-x64")
+    macos = platform.system() == "Darwin"
+    if macos and platform.machine() != "arm64":
+        parser.error("Vecto builds on macOS for Apple silicon (arm64) only")
+    if not (windows or macos) and platform.system() != "Linux":
+        parser.error("Vecto builds on Windows x64, Linux x64 and macOS arm64")
+    default = ROOT.parent / (".vecto-sdk-cache" if windows else ".vecto-sdk-cache-macos-arm64"
+                             if macos else ".vecto-sdk-cache-linux-x64")
     cache = Path(os.environ.get("VECTO_SDK_CACHE", default)).resolve()
     environment = {**os.environ, "VECTO_SDK_CACHE": str(cache),
                    "CMAKE_BUILD_PARALLEL_LEVEL": str(args.jobs)}
     print(f"SDK cache: {cache}", flush=True)
 
     missing = []
-    recipes = WINDOWS if windows else LINUX
+    recipes = WINDOWS if windows else MACOS if macos else LINUX
+    if macos:
+        environment["MACOSX_DEPLOYMENT_TARGET"] = "14.0"
     for position, (name, arguments) in enumerate(recipes, 1):
         script = [sys.executable, str(ROOT / "tools" / f"setup_{name}.py")]
         compiler = arguments if "--compiler" in arguments else []

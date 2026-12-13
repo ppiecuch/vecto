@@ -125,7 +125,8 @@ void enumerate(Abc::IObject object, std::optional<std::size_t> parent, std::vect
 
 std::string fingerprint(const std::filesystem::path& path) {
   const auto size = std::filesystem::file_size(path);
-  const auto modified = std::filesystem::last_write_time(path).time_since_epoch().count();
+  // libc++ counts file_time_type in __int128; the value fits long long (as on Linux).
+  const auto modified = static_cast<long long>(std::filesystem::last_write_time(path).time_since_epoch().count());
   std::ifstream stream(path, std::ios::binary);
   if (!stream) throw std::runtime_error("Cannot open Alembic source");
   std::array<char, 65536> buffer{};

@@ -17,7 +17,7 @@ file(SHA256 "${_lcms2_archive}" _lcms2_actual)
 if(NOT _lcms2_actual STREQUAL _lcms2_hash)
   message(FATAL_ERROR "LittleCMS archive checksum differs from dependencies.lock.json")
 endif()
-execute_process(COMMAND python "${CMAKE_SOURCE_DIR}/tools/setup_lcms2.py" --check
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/setup_lcms2.py" --check
   RESULT_VARIABLE _lcms2_check OUTPUT_QUIET)
 if(NOT _lcms2_check EQUAL 0)
   message(FATAL_ERROR "LittleCMS cached source does not match its pinned archive")

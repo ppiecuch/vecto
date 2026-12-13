@@ -48,7 +48,7 @@ elseif(VECTO_SKIA_READY)
   target_compile_definitions(vecto_skia_pathops PRIVATE
     SKIA_IMPLEMENTATION=1 ${VECTO_SKIA_PLATFORM_DEFINITIONS})
   target_compile_features(vecto_skia_pathops PRIVATE cxx_std_20)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  if(VECTO_NATIVE_SDK)
     # PathOps exposes diagnostic dumps even with release headers. The minimal
     # Linux SDK omits this optional core source, so compile its matching version.
     target_sources(vecto_skia_pathops PRIVATE "${VECTO_SKIA_ROOT}/src/core/SkPathDump.cpp")

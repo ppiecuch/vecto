@@ -17,6 +17,8 @@ foreach(_vecto_lang IN ITEMS C CXX)
 endforeach()
 
 project(Vecto VERSION 0.1.1 LANGUAGES CXX)
+# Recipe checks run the SDK scripts; macOS and some Linux distributions have no `python`.
+find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
 
 # Declared before any include: test and benchmark targets outside cmake/tests check it.
 option(BUILD_TESTING "Build the tests and benchmarks" ON)
@@ -41,8 +43,33 @@ if(DEFINED ENV{VECTO_SDK_CACHE})
   set(ENV{VECTO_SDK_CACHE} "${_vecto_sdk_cache}")
 endif()
 
-# Release binaries are distributed: keep the builder's folders out of assert texts.
+# Linux x86-64 and macOS arm64 share the native POSIX SDK lane (tools/linux_sdk.py): the
+# same recipes and Vulkan renderer, differing in the platform tag and library suffix.
+set(VECTO_NATIVE_SDK OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(VECTO_NATIVE_SDK ON)
+  set(VECTO_NATIVE_PLATFORM linux-x64)
+elseif(APPLE)
+  set(VECTO_NATIVE_SDK ON)
+  set(VECTO_NATIVE_PLATFORM macos-arm64)
+  # macOS 26: libc++'s floating-point std::from_chars (document parsing) ships in the
+  # system library from 26.0. The SDK libraries target 14.0, which links into it.
+  if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 26.0)
+  endif()
+  if(NOT Vulkan_LIBRARY)
+    # tools/setup_vulkan_macos.py: pinned headers and loader, bundled KosmicKrisp driver.
+    set(VECTO_VULKAN_ROOT "$ENV{VECTO_SDK_CACHE}/installed/vulkan/vulkan-1.4.321-macos-arm64")
+    if(NOT EXISTS "${VECTO_VULKAN_ROOT}/vecto-vulkan-sdk.json")
+      message(FATAL_ERROR "The macOS Vulkan runtime is missing; run python3 tools/setup_vulkan_macos.py --build")
+    endif()
+    set(Vulkan_INCLUDE_DIR "${VECTO_VULKAN_ROOT}/include")
+    set(Vulkan_LIBRARY "${VECTO_VULKAN_ROOT}/lib/libvulkan.1.dylib")
+  endif()
+endif()
+
+# Release binaries are distributed: keep the builder's folders out of assert texts.
+if(VECTO_NATIVE_SDK)
   # Not the whole source tree: some tests find their fixtures through __FILE__.
   foreach(_vecto_folder IN ITEMS src include vendor external out)
     add_compile_options(
@@ -56,7 +83,16 @@ endif()
 
 option(VECTO_ENABLE_DESKTOP "Discover and build the Qt/Skia desktop boundary when its closure is ready" ON)
 option(VECTO_REQUIRE_DESKTOP "Fail configure unless the complete desktop dependency closure is ready" OFF)
-set(VECTO_QT_ROOT "" CACHE PATH "Installed Qt 6.8.4 prefix (never a source archive)")
+set(VECTO_QT_ROOT "" CACHE PATH "Installed Qt 6.8.4 prefix (never a source archive); Qt 6.12+ static on macOS")
+# Windows and Linux lock Qt 6.8.4 shared; macOS uses a static Qt 6.12+ framework build.
+if(APPLE)
+  set(VECTO_QT_VERSION_REQUIREMENT 6.12)
+  if(VECTO_QT_ROOT)
+    list(PREPEND CMAKE_PREFIX_PATH "${VECTO_QT_ROOT}")
+  endif()
+else()
+  set(VECTO_QT_VERSION_REQUIREMENT 6.8.4 EXACT)
+endif()
 set(VECTO_SKIA_ROOT "" CACHE PATH "Skia source checkout at the locked commit")
 set(VECTO_SKIA_LIBRARY "" CACHE FILEPATH "Built monolithic Skia Ganesh library")
 set(VECTO_SKIA_ARGS_FILE "" CACHE FILEPATH "GN args used to build VECTO_SKIA_LIBRARY")
@@ -410,6 +446,10 @@ if(MSVC)
   set_property(TARGET vecto_model PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)
 else()
   target_compile_options(vecto_model PRIVATE -Wall -Wextra -Wpedantic)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Clang's default constexpr step limit (1,048,576) is below GCC's too; see above.
+    target_compile_options(vecto_model PRIVATE -fconstexpr-steps=100000000)
+  endif()
 endif()
 add_library(vecto::model ALIAS vecto_model)
 
@@ -423,7 +463,7 @@ if(VECTO_ENABLE_DESKTOP)
   # Compares hashes of this workstation's own Qt build, so no other build can match.
   if(WIN32 AND VECTO_DEVELOPMENT_CHECKOUT)
     execute_process(
-      COMMAND python "${CMAKE_SOURCE_DIR}/packaging/windows/audit_qt_development.py"
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/packaging/windows/audit_qt_development.py"
         --qt-root "${VECTO_QT_ROOT}"
       RESULT_VARIABLE _qt_provenance_result
       OUTPUT_QUIET
@@ -435,9 +475,32 @@ if(VECTO_ENABLE_DESKTOP)
     endif()
   endif()
   if(_qt_provenance_ready)
-    find_package(Qt6 6.8.4 EXACT QUIET COMPONENTS Core Gui Widgets Network)
+    find_package(Qt6 ${VECTO_QT_VERSION_REQUIREMENT} QUIET COMPONENTS Core Gui Widgets Network)
   endif()
-  if(Qt6_FOUND)
+  if(Qt6_FOUND AND APPLE)
+    # The macOS lane links a static arm64 Qt framework build (6.12 or newer): Vecto is
+    # one statically linked executable there, so no Qt frameworks are deployed.
+    cmake_path(IS_PREFIX VECTO_QT_ROOT "${Qt6_DIR}" NORMALIZE _qt_from_locked_root)
+    set(_qt_build_config "${VECTO_QT_ROOT}/mkspecs/qconfig.pri")
+    if(EXISTS "${_qt_build_config}")
+      file(READ "${_qt_build_config}" _qt_build_config_contents)
+    else()
+      set(_qt_build_config_contents "")
+    endif()
+    if(VECTO_QT_ROOT AND _qt_from_locked_root AND
+       _qt_build_config_contents MATCHES "QT_ARCH[ \t]*=[ \t]*arm64" AND
+       _qt_build_config_contents MATCHES "QT_CONFIG[^\n]*static[^\n]*release")
+      set(VECTO_QT_READY TRUE)
+      set(VECTO_QT_STATUS "Qt ${Qt6_VERSION} static Release macOS arm64 Core/Gui/Widgets package found")
+      add_library(vecto_qt_boundary STATIC src/ui/qt_boundary.cpp)
+      add_library(vecto::qt_boundary ALIAS vecto_qt_boundary)
+      target_include_directories(vecto_qt_boundary PUBLIC include)
+      target_link_libraries(vecto_qt_boundary PUBLIC vecto::model PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+      target_compile_features(vecto_qt_boundary PUBLIC cxx_std_20)
+    else()
+      set(VECTO_QT_STATUS "Qt was found, but VECTO_QT_ROOT is not a static Release macOS arm64 Qt 6.12+ prefix")
+    endif()
+  elseif(Qt6_FOUND)
     cmake_path(IS_PREFIX VECTO_QT_ROOT "${Qt6_DIR}" NORMALIZE _qt_from_locked_root)
     set(_qt_config_header "${VECTO_QT_ROOT}/include/QtCore/qconfig.h")
     set(_qt_build_config "${VECTO_QT_ROOT}/mkspecs/qconfig.pri")
@@ -507,7 +570,8 @@ if(VECTO_ENABLE_DESKTOP)
        _skia_args MATCHES "skia_enable_graphite[ ]*=[ ]*false" AND
        _skia_args MATCHES "is_debug[ ]*=[ ]*false" AND
        _skia_args MATCHES "is_official_build[ ]*=[ ]*true" AND
-       _skia_args MATCHES "target_cpu[ ]*=[ ]*\"x64\"" AND
+       (_skia_args MATCHES "target_cpu[ ]*=[ ]*\"x64\"" OR
+        (APPLE AND _skia_args MATCHES "target_cpu[ ]*=[ ]*\"arm64\"")) AND
        _skia_backend_ready AND _skia_system_closure_ready)
       execute_process(
         COMMAND git -C "${VECTO_SKIA_ROOT}" rev-parse HEAD
@@ -525,14 +589,18 @@ if(VECTO_ENABLE_DESKTOP)
          _skia_tree STREQUAL "ebda593db777cb023f1ce9a3b0a193a29ffd0e5b")
         set(VECTO_SKIA_READY TRUE)
         set(VECTO_SKIA_STATUS "Pinned patched MSVC x64 Release Ganesh/Vulkan binary accepted; vecto-skia-link-smoke proves API and native link closure")
-        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-          set(VECTO_SKIA_STATUS "Pinned Linux x64 Release Ganesh/Vulkan library found; native link smoke required")
+        if(VECTO_NATIVE_SDK)
+          set(VECTO_SKIA_STATUS "Pinned ${VECTO_NATIVE_PLATFORM} Release Ganesh/Vulkan library found; native link smoke required")
         endif()
         add_library(vecto_skia_binary UNKNOWN IMPORTED)
         set_target_properties(vecto_skia_binary PROPERTIES
           IMPORTED_LOCATION "${VECTO_SKIA_LIBRARY}"
           INTERFACE_INCLUDE_DIRECTORIES "${VECTO_SKIA_ROOT}")
         target_compile_definitions(vecto_skia_binary INTERFACE ${VECTO_SKIA_PLATFORM_DEFINITIONS})
+        if(APPLE)
+          find_package(Vulkan REQUIRED)
+          target_link_libraries(vecto_skia_binary INTERFACE Vulkan::Headers)
+        endif()
         if(WIN32)
           # Ganesh/Vulkan headers include <vulkan/vulkan_core.h>; the LunarG SDK supplies it.
           find_package(Vulkan REQUIRED)

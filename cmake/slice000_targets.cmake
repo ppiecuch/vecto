@@ -1,5 +1,5 @@
 find_program(VECTO_CARGO_EXECUTABLE cargo REQUIRED)
-find_program(VECTO_PYTHON_EXECUTABLE python REQUIRED)
+find_program(VECTO_PYTHON_EXECUTABLE NAMES python3 python REQUIRED)
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
   set(VECTO_RUST_TARGET_TRIPLE "x86_64-pc-windows-msvc")
 elseif(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
@@ -38,6 +38,10 @@ set_target_properties(vecto_text_rust PROPERTIES IMPORTED_LOCATION "${VECTO_TEXT
 if(WIN32)
   set_property(TARGET vecto_text_rust PROPERTY INTERFACE_LINK_LIBRARIES
     "ws2_32.lib;userenv.lib;ntdll.lib;bcrypt.lib;advapi32.lib")
+elseif(APPLE)
+  # The Rust standard library's macOS dependencies.
+  set_property(TARGET vecto_text_rust PROPERTY INTERFACE_LINK_LIBRARIES
+    "-framework CoreFoundation;-framework Foundation;-framework CoreText;-framework Security;iconv")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(VECTO_FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
@@ -519,7 +523,7 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND VECTO_QT_READY AND VECTO_SKIA_READY)
+if((WIN32 OR VECTO_NATIVE_SDK) AND VECTO_QT_READY AND VECTO_SKIA_READY)
   add_library(vecto_skia_renderer STATIC
     src/renderer/skia_image_draw.cpp src/renderer/skia_cryptomatte.cpp src/renderer/skia_render_caches.cpp
     src/renderer/skia_optical_flow.cpp
@@ -694,6 +698,8 @@ if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND VECTO_QT_READY AND VECTO_SK
     endif()
     vecto_deploy_image_io(vecto-primitive001-benchmark)
   endif()
+  elseif(APPLE)
+    include("${CMAKE_CURRENT_LIST_DIR}/macos_desktop.cmake")
   else()
     include("${CMAKE_CURRENT_LIST_DIR}/linux_desktop.cmake")
   endif()

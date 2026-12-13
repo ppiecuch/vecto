@@ -66,7 +66,7 @@ bool has_owner(const std::weak_ptr<core::VideoFrameSource>& source) {
 std::string file_key(const std::filesystem::path& file) {
   std::error_code error;
   const auto size = std::filesystem::file_size(file, error);
-  const auto time = std::filesystem::last_write_time(file, error).time_since_epoch().count();
+  const auto time = static_cast<long long>(std::filesystem::last_write_time(file, error).time_since_epoch().count());
   return "file:" + std::filesystem::absolute(file, error).string() + ':' + std::to_string(size) + ':' + std::to_string(time);
 }
 } // namespace

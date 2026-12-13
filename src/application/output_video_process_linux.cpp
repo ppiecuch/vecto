@@ -1,7 +1,7 @@
 #include "output_video_process.hpp"
 #include "vecto/application/video_runtime.hpp"
 #include <sys/socket.h>
-#include <sys/prctl.h>
+#include "vecto/platform/posix_process.hpp"
 #include <sys/wait.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -97,13 +97,13 @@ OutputVideoProcess::OutputVideoProcess(std::string_view tool,const std::vector<s
   const int output=open(log.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);
   if(output<0) throw std::runtime_error("Could not open AV1 process log");
   int pair[2]{};
-  if(socketpair(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0,pair)!=0) {
+  if(platform::stream_socketpair_cloexec(pair)!=0) {
     close(output); throw std::runtime_error("Could not create AV1 input stream");
   }
   const auto parent=getpid();
   s.pid=fork_thread().fork_with([&] {
     // Only async-signal-safe operations between fork and exec in the UI process.
-    if(prctl(PR_SET_PDEATHSIG,SIGKILL)!=0 || getppid()!=parent) _exit(126);
+    if(!platform::kill_child_with_parent() || getppid()!=parent) _exit(126);
     if(capture_output) {
       const int null=open("/dev/null",O_RDONLY);
       if(null<0 || dup2(null,STDIN_FILENO)<0 || dup2(pair[1],STDOUT_FILENO)<0) _exit(126);

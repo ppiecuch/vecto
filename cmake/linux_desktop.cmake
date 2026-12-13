@@ -1,5 +1,5 @@
 find_package(X11 REQUIRED)
-find_package(Qt6 6.8.4 EXACT REQUIRED COMPONENTS Network DBus)
+find_package(Qt6 ${VECTO_QT_VERSION_REQUIREMENT} REQUIRED COMPONENTS Network DBus)
 
 # HDR-001: native Wayland canvases tag their surfaces through color-management-v1.
 # wayland-scanner emits the protocol tables as C.

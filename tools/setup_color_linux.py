@@ -8,15 +8,15 @@ import setup_ocio as source_sdk
 
 source_sdk.CACHE = sdk.CACHE
 LOCK = source_sdk.LOCK
-PREFIX = sdk.CACHE / "installed/color/ocio-2.5.2-linux-x64-shared-release"
-BUILD = sdk.CACHE / "build/color/ocio-2.5.2-linux-x64-shared-release"
+PREFIX = sdk.CACHE / f"installed/color/ocio-2.5.2-{sdk.PLATFORM}-shared-release"
+BUILD = sdk.CACHE / f"build/color/ocio-2.5.2-{sdk.PLATFORM}-shared-release"
 
 
 def check(prefix=PREFIX):
     sdk.check_receipt(prefix, "vecto-color-sdk.json", LOCK, (
-        "lib/libOpenColorIO.so", "include/OpenColorIO/OpenColorIO.h",
+        sdk.shared_library("OpenColorIO"), "include/OpenColorIO/OpenColorIO.h",
         "lib/cmake/OpenColorIO/OpenColorIOConfig.cmake", "licenses/ocio-LICENSE"))
-    print("Pinned Linux OCIO SDK verified")
+    print("Pinned native OCIO SDK verified")
 
 
 def main():

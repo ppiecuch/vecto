@@ -9,19 +9,20 @@ import setup_oiio as source_sdk
 
 source_sdk.CACHE = sdk.CACHE
 LOCK = source_sdk.LOCK
-PREFIX = sdk.CACHE / "installed/image/oiio-3.1.17.0-linux-x64-shared-release"
-BUILD = sdk.CACHE / "build/image/oiio-3.1.17.0-linux-x64-shared-release"
+PREFIX = sdk.CACHE / f"installed/image/oiio-3.1.17.0-{sdk.PLATFORM}-shared-release"
+BUILD = sdk.CACHE / f"build/image/oiio-3.1.17.0-{sdk.PLATFORM}-shared-release"
 OCIO = color_sdk.PREFIX
 
 
 def check(prefix=PREFIX):
     color_sdk.check()
     data = sdk.check_receipt(prefix, "vecto-image-sdk.json", LOCK, (
-        "lib/libOpenImageIO.so", "lib/libOpenImageIO_Util.so",
+        sdk.shared_library("OpenImageIO"), sdk.shared_library("OpenImageIO_Util"),
         "include/OpenImageIO/imageio.h", "licenses/openimageio-LICENSE.md"))
     if data["ocio_receipt_sha256"] != sdk.digest(OCIO / "vecto-color-sdk.json"):
         raise RuntimeError("OIIO's Linux OCIO dependency changed")
-    print("Pinned Linux OIIO SDK verified")
+    sdk.check_no_host_libraries(prefix)
+    print("Pinned native OIIO SDK verified")
 
 
 def main():
@@ -44,14 +45,14 @@ def main():
                   shared=shared, dependencies=(OCIO,))
 
     zlib = {"ZLIB_LIBRARY": OCIO / "lib/libz.a", "ZLIB_INCLUDE_DIR": OCIO / "include"}
-    build("png", {**zlib, "PNG_SHARED": False, "PNG_STATIC": True,
+    build("png", {**zlib, "PNG_SHARED": False, "PNG_STATIC": True, "PNG_FRAMEWORK": False,
           "PNG_TESTS": False, "PNG_TOOLS": False, "PNG_EXECUTABLES": False})
     build("jpeg", {"ENABLE_SHARED": False, "ENABLE_STATIC": True,
           "WITH_TURBOJPEG": False, "WITH_TOOLS": False, "WITH_TESTS": False,
           "WITH_SIMD": False, "WITH_JPEG8": True})
     build("fmt", {"FMT_DOC": False, "FMT_TEST": False})
     build("robinmap", {"TSL_ROBIN_MAP_BUILD_TESTS": False})
-    build("openexr", {"OPENEXR_FORCE_INTERNAL_DEFLATE": True,
+    build("openexr", {"OPENEXR_FORCE_INTERNAL_DEFLATE": True, "OPENEXR_FORCE_INTERNAL_OPENJPH": True,
           "OPENEXR_BUILD_TOOLS": False, "OPENEXR_BUILD_EXAMPLES": False,
           "OPENEXR_BUILD_PYTHON": False, "OPENEXR_INSTALL_TOOLS": False,
           "OPENEXR_INSTALL_DOCS": False, "OPENEXR_BUILD_WEBSITE": False,

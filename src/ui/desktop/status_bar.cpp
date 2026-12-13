@@ -34,6 +34,9 @@
 #ifndef _WIN32
 #include <unistd.h>
 #endif
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 
 namespace vecto_desktop {
 
@@ -47,6 +50,13 @@ constexpr int kWarningMessageMs = 12000;
 double process_memory_bytes() {
 #ifdef _WIN32
   return vecto::ui::windows::motion_path_private_bytes();
+#elif defined(__APPLE__)
+  // The footprint Activity Monitor reports as Memory.
+  task_vm_info_data_t info{};
+  mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+  if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS)
+    return -1.0;
+  return double(info.phys_footprint);
 #else
   QFile file(QStringLiteral("/proc/self/statm"));
   if (!file.open(QIODevice::ReadOnly)) return -1.0;

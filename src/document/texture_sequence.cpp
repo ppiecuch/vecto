@@ -182,7 +182,7 @@ std::shared_ptr<const ImageOriginal> texture_sequence_frame(const std::filesyste
         return nullptr;
     }
     revision = "sequence:" + utf8(path) + ":" + std::to_string(size) + ":" +
-               std::to_string(modified.time_since_epoch().count());
+               std::to_string(static_cast<long long>(modified.time_since_epoch().count()));
     {
         const std::lock_guard lock(cache_mutex);
         const auto found = std::ranges::find(cache, path, &CachedFrame::path);

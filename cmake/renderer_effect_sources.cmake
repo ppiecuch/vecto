@@ -152,7 +152,8 @@ target_sources(vecto_skia_renderer PRIVATE
 
 # 3D particles share the path tracer's texel and surface code (cmake/solid.cmake, included
 # later; its option defaults ON).
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR (WIN32 AND (NOT DEFINED VECTO_ENABLE_SOLID_RENDER OR VECTO_ENABLE_SOLID_RENDER)))
+# macOS has no path tracer (CUDA/OptiX), so it takes the unavailable fallback like Windows without it.
+if((VECTO_NATIVE_SDK AND NOT APPLE) OR (WIN32 AND (NOT DEFINED VECTO_ENABLE_SOLID_RENDER OR VECTO_ENABLE_SOLID_RENDER)))
   target_sources(vecto_skia_renderer PRIVATE src/renderer/linux/particles_3d_draw.cpp
     src/renderer/linux/particles_3d_vulkan.cpp src/renderer/linux/particles_3d_kernels_spirv.cpp
     src/renderer/linux/particles_3d_state.cpp src/renderer/linux/particles_3d_simulate.cpp

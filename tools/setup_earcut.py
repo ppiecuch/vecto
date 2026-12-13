@@ -28,8 +28,10 @@ def main():
         payload = args.source_header.read_bytes()
     else:
         # This downloads only the standalone header, not Qt or a binary package.
-        url = ('https://code.qt.io/cgit/qt/qtdoc.git/plain/'
-               'examples/demos/osmbuildings/3rdparty/mapbox/earcut.h?h=v6.8.4')
+        # The GitHub mirror of qtdoc (code.qt.io no longer serves cgit plain files). The mirror
+        # lacks the v6.8.4 tag; v6.8.0 carries the byte-identical header (checksum below).
+        url = ('https://raw.githubusercontent.com/qt/qtdoc/v6.8.0/'
+               'examples/demos/osmbuildings/3rdparty/mapbox/earcut.h')
         with urllib.request.urlopen(url, timeout=60) as response:
             payload = response.read(256 * 1024)
     if hashlib.sha256(payload).hexdigest() != lock['header_sha256']:

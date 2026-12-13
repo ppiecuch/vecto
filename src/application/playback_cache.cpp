@@ -405,7 +405,7 @@ void PlaybackCache::discard(const std::string& key, const PlaybackFrameKey& fram
   // Its disk record would otherwise answer the key with the discarded pixels.
   if (const auto record = impl_->disk.find(key); record != impl_->disk.end()) {
     const auto cost = record->first.capacity() + record->second.file.native().size() * sizeof(std::filesystem::path::value_type) + 256;
-    impl_->disk_metadata -= std::min(impl_->disk_metadata, cost); impl_->disk.erase(record);
+    impl_->disk_metadata -= std::min<decltype(impl_->disk_metadata)>(impl_->disk_metadata, cost); impl_->disk.erase(record);
   }
 }
 namespace {

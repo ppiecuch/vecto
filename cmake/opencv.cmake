@@ -1,13 +1,13 @@
 include(GNUInstallDirs)
 # Optional adapter: configuring never downloads and does not require this SDK.
 option(VECTO_ENABLE_MOTION_ANALYSIS "Enable optional OpenCV motion analysis" ON)
-if(NOT VECTO_ENABLE_MOTION_ANALYSIS OR (NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+if(NOT VECTO_ENABLE_MOTION_ANALYSIS OR (NOT WIN32 AND NOT VECTO_NATIVE_SDK))
   return()
 endif()
 if(WIN32)
   set(_mt_platform msvc-x64)
 else()
-  set(_mt_platform linux-x64)
+  set(_mt_platform ${VECTO_NATIVE_PLATFORM})
 endif()
 set(VECTO_OPENCV_ROOT "$ENV{VECTO_SDK_CACHE}/installed/opencv/opencv-4.12.0-${_mt_platform}-static-release"
   CACHE PATH "Verified optional OpenCV SDK")

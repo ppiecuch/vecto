@@ -37,10 +37,10 @@ target_link_libraries(vecto_model PRIVATE vecto_solid_geometry)
 # with -DVECTO_ENABLE_SOLID_RENDER=OFF to build without it. Other platforms skip it.
 option(VECTO_ENABLE_SOLID_RENDER "Build the OptiX/Embree path tracer for 3D solids (Linux x86_64, Windows x64)" ON)
 set(VECTO_HAS_SOLID_RENDER FALSE)
-# Without the tracer, the Windows output context still needs the shared GPU budget (plain
+# Without the tracer, the Windows and macOS output context still needs the shared GPU budget (plain
 # C++) and ExternalArtwork, which only names the export the tracer would import.
 macro(_vecto_solid_render_unavailable)
-  if(WIN32 AND TARGET vecto_linux_output_context)
+  if((WIN32 OR APPLE) AND TARGET vecto_linux_output_context)
     target_sources(vecto_linux_output_context PRIVATE src/solid/render/render_budget.cpp
       src/solid/render/external_artwork_unavailable.cpp)
   endif()
